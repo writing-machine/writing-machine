@@ -25,7 +25,7 @@ def respond(messages=None, instructions=None, **kwargs):
         "Authorization": f"Bearer {api_key}",
         "X-Api-Key": api_key,
         "X-CI-Model-Lock": True,
-        "User-Agent": "Name-of-the-Machine"
+        "User-Agent": "Writing-Machine"
     }
 
     # Receive the instruction

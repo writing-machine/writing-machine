@@ -14,58 +14,53 @@ from os import environ
 def respond(messages, instructions, **kwargs):
     """
     """
-    api_key = environ.get("OPENRO_API_KEY")
-    api_base = environ.get("OPENRO_API_BASE", "https://openrouter.ai/api/v1")
-    default_model = environ.get("OPENRO_DEFAULT_MODEL", "openai/gpt-6-luna")
+    api_key = environ.get("XAI_API_KEY")
+    api_base = environ.get("XAI_API_BASE", "https://api.x.ai/v1")
+    default_model = environ.get("XAI_DEFAULT_MODEL", "grok-4.20-reasoning")
 
     instruction = kwargs.get('system_instruction', instructions)
-    first_message = [dict(role='system', content=instruction)] if instruction else []
-
-    # add contents and user text to the first (instruction) message
-    first_message.extend(messages)
-    instruction_and_contents = first_message
 
     # Define the payload
     payload = {
-        "model":            kwargs.get("model", default_model),
-        "messages":         instruction_and_contents,
-        "max_tokens":       kwargs.get("max_tokens", 128000),
-        "temperature":      kwargs.get("temperature", 1.0),
-        "reasoning_effort": kwargs.get("reasoning_effort", "high"),
-        "response_format": {
-            "type": "text"
-        },
-        "stream": False,
+        "model": kwargs.get("model", default_model),
+        "instructions": instructions,
+        "input": messages,
+        "max_output_tokens": kwargs.get("max_tokens", 64000),
         "reasoning": {
-          "enabled": True
+            "summary": "detailed"
         }
     }
 
     # Convert data dictionary to JSON and encode it to bytes
     data_bytes = json.dumps(payload).encode('utf-8')
 
-    # Set the mandatory headers
     headers = {
         "Content-Type": "application/json",
-        "Authorization": f"Bearer {api_key}",
-        "User-Agent": "Name-of-the-Machine"
+        "Authorization": "Bearer " + api_key,
+        "User-Agent": "Writing-Machine"
     }
 
     # Create the Request object
     req = urllib.request.Request(
-        f'{api_base}/chat/completions',
+        f'{api_base}/responses',
         data=data_bytes,
         headers=headers,
         method="POST")
 
     try:
         # Execute the request
-        with urllib.request.urlopen(req, timeout=3000) as response:
+        with urllib.request.urlopen(req, timeout=300) as response:
             response_data = response.read().decode('utf-8')
             output = json.loads(response_data)
-            message = output['choices'][0]['message']
-            text = message.get('content', '')
-            thoughts = message.get('reasoning') or message.get('reasoning_content') or ''
+            text = ''
+            thoughts = ''
+            for part in output['output']:
+                if part['type'] == 'message':
+                    for chunk in part['content']:
+                        text += chunk['text']
+                elif part['type'] == 'reasoning_content':
+                    for chunk in part['summary']:
+                        thoughts += chunk['text']
 
         return thoughts, text
 

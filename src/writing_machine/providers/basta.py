@@ -11,24 +11,29 @@ import json
 from os import environ
 
 
-def respond(messages=None, instructions=None, **kwargs):
+def respond(messages, instructions, **kwargs):
     """
-    Sends a request to the Groq Responses API using only Python's built-in urllib.
     """
-    api_base = environ.get('GROQ_API_BASE', 'https://api.groq.com/openai/v1')
-    api_key = environ.get('GROQ_API_KEY', '')
-    default_model = environ.get('GROQ_DEFAULT_MODEL', 'openai/gpt-oss-120b')
+    api_key = environ.get("BASETEN_API_KEY")
+    api_base = environ.get("BASETEN_API_BASE", "https://inference.baseten.co/v1")
+    default_model = environ.get("BASETEN_DEFAULT_MODEL", "deepseek-ai/DeepSeek-V4-Pro")
 
     instruction = kwargs.get('system_instruction', instructions)
+    first_message = [dict(role='system', content=instruction)] if instruction else []
+
+    # add contents and user text to the first (instruction) message
+    first_message.extend(messages)
+    instruction_and_contents = first_message
 
     # Define the payload
     payload = {
-        "model": kwargs.get("model", default_model),
-        "instructions": instruction,
-        "input": messages,
-        "max_output_tokens": kwargs.get("max_tokens", 65536),
-        "reasoning": {
-            "effort": "high"
+        "model":            kwargs.get("model", default_model),
+        "messages":         instruction_and_contents,
+        "max_tokens":       kwargs.get("max_tokens", 32000),
+        "temperature":      kwargs.get("temperature", 1.0),
+        "reasoning_effort": kwargs.get("reasoning_effort", "max"),
+        "thinking": {
+            "type": "enabled"
         }
     }
 
@@ -38,13 +43,13 @@ def respond(messages=None, instructions=None, **kwargs):
     # Set the mandatory headers
     headers = {
         "Content-Type": "application/json",
-        "Authorization": f"Bearer {api_key}",
-        "User-Agent": "Name-of-the-Machine"
+        "Authorization": f"Api-Key {api_key}",
+        "User-Agent": "Writing-Machine"
     }
 
     # Create the Request object
     req = urllib.request.Request(
-        f'{api_base}/responses',
+        f'{api_base}/chat/completions',
         data=data_bytes,
         headers=headers,
         method="POST")
@@ -54,15 +59,10 @@ def respond(messages=None, instructions=None, **kwargs):
         with urllib.request.urlopen(req, timeout=300) as response:
             response_data = response.read().decode('utf-8')
             output = json.loads(response_data)
-            text = ''
-            thoughts = ''
-            for part in output['output']:
-                if part['type'] == 'message':
-                    for chunk in part['content']:
-                        text += chunk['text']
-                elif part['type'] == 'reasoning':
-                    for chunk in part['content']:
-                        thoughts += chunk['text']
+            message = output['choices'][0]['message']
+            text = message['content']
+            thoughts = message['reasoning_content']
+
         return thoughts, text
 
     except urllib.error.HTTPError as e:
@@ -78,5 +78,5 @@ def respond(messages=None, instructions=None, **kwargs):
         return '', ''
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     ...
